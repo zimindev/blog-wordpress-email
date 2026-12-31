@@ -1,0 +1,3 @@
+pizza.example.        TXT  "v=spf1 include:_spf.service.example ~all"
+s1._domainkey…        TXT  "v=DKIM1; k=rsa; p=…"
+_dmarc.pizza.example. TXT  "v=DMARC1; p=none; rua=mailto:dmarc@pizza.example"

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WordPress Emails Do Not Arrive: wp_mail and SMTP | Demo</title>
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://blog.zimin.dev/wordpress-emails-not-sending-smtp-wp-mail-html/">
+  <style>
+    /* demo page: background, font and form controls */
+    :root { color-scheme: dark; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; font: 1rem/1.5 system-ui, sans-serif; color: #e6edf3; background: #0d1117; }
+    a { color: #79c0ff; }
+    code { padding: 2px 6px; background: #21262d; border-radius: 5px; }
+    button { padding: 11px 20px; font: inherit; color: #fff; background: #1f6feb; border: 0; border-radius: 10px; cursor: pointer; }
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea { padding: 10px 12px; font: inherit; border: 2px solid #484f58; border-radius: 10px; }
+  </style>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<label for="code">Change the code and press Run (or Ctrl+Enter). Helpers of this demo: demo()</label>
+<textarea id="code" rows="16" spellcheck="false" autocapitalize="off">&lt;?php
+// who the letters are from: an address on YOUR domain
+add_filter('wp_mail_from', fn () =&gt; 'hello@pizza.example');
+add_filter('wp_mail_from_name', fn () =&gt; 'Pizza Vince');
+
+function pizza_letter(string $to, string $subject, string $text, array $button = []): bool
+{
+    $html = '&lt;!doctype html&gt;&lt;html&gt;&lt;body style="margin:0;background:#fff3e0;font:16px/1.5 sans-serif"&gt;'
+        . '&lt;table role="presentation" width="100%"&gt;&lt;tr&gt;&lt;td align="center" style="padding:24px"&gt;'
+        . '&lt;table role="presentation" width="560" style="max-width:100%;background:#fff;border-radius:12px"&gt;&lt;tr&gt;&lt;td style="padding:28px"&gt;'
+        . '&lt;h1 style="margin:0 0 12px;font-size:22px;color:#b3261e"&gt;' . esc_html($subject) . '&lt;/h1&gt;'
+        . wpautop(esc_html($text))
+        . ($button ? sprintf('&lt;p&gt;&lt;a href="%s" style="padding:12px 22px;color:#fff;background:#b3261e;border-radius:8px"&gt;%s&lt;/a&gt;&lt;/p&gt;',
+            esc_url($button[1]), esc_html($button[0])) : '')
+        . '&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/body&gt;&lt;/html&gt;';
+
+    return wp_mail($to, $subject, $html, ['Content-Type: text/html; charset=UTF-8', 'Reply-To: kitchen@pizza.example']);
+}
+
+// a journal: what was sent and what was not
+add_filter('wp_mail', function ($mail) {
+    $log = get_option('mail_log', []);
+    $log[] = ['to' =&gt; $mail['to'], 'subject' =&gt; $mail['subject']];
+    update_option('mail_log', array_slice($log, -50), false);
+    return $mail;
+});
+add_action('wp_mail_failed', fn (WP_Error $error) =&gt; print('⛔ ' . $error-&gt;get_error_message() . "\n"));
+
+demo(function () {
+    pizza_letter('marko@example.com', 'Your order is on its way', "Two Margheritas and a lemonade.\n\nThe courier will arrive in 30 minutes.",
+        ['Follow the courier', home_url('/contacts/')]);
+
+    // the standard letters can be changed too
+    add_filter('retrieve_password_title', fn () =&gt; 'A new password for the pizzeria');
+    echo "\n";
+    retrieve_password('ivan');
+
+    echo "\nThe journal:\n";
+    foreach (get_option('mail_log') as $row) {
+        echo '  ', implode(' — ', $row), "\n";
+    }
+});</textarea>
+<button type="button" id="run">▶ Run</button>
+<span id="status" role="status">A saved result. Run downloads PHP and WordPress (8 MB)</span>
+<pre id="output" tabindex="0">
+✉️  To: marko@example.com
+    Subject: Your order is on its way
+    Your order is on its way
+    Two Margheritas and a lemonade.
+    The courier will arrive in 30 minutes.
+    Follow the courier
+
+✉️  To: ivan@example.com
+    Subject: A new password for the pizzeria
+    Someone has requested a password reset for the following account:
+    
+    Site Name: Pizza Vince
+    
+    Username: ivan
+    
+    If this was a mistake, ignore this email and nothing will happen.
+    
+    To reset your password, visit the following address:
+    
+    http://localhost/wp-login.php?login=ivan&amp;key=QRAIXzbSKvnpzKG08gzt&amp;action=rp&amp;wp_lang=en_US
+    
+    This password reset request originated from the IP address 203.0.113.7.
+
+The journal:
+  marko@example.com — Your order is on its way
+  ivan@example.com — A new password for the pizzeria
+</pre>
+  <script src="script.js"></script>
+</body>
+</html>
